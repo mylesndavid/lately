@@ -27,7 +27,7 @@ macOS asks for two permissions:
 
 Until the app is signed, both have to be allowed again after an update.
 
-New screenshots appear once the floating preview in the corner is gone. To get them right away, turn on **Get screenshots instantly** in Settings, which switches that preview off.
+The first time it runs, Lately turns off the floating preview macOS shows in the corner after a screenshot. macOS only saves the file once that preview is gone, so without it your screenshots are in Lately right away. To bring the preview back, press ⇧⌘5 and choose Options → Show Floating Thumbnail.
 
 ## Keys
 

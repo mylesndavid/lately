@@ -33,7 +33,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 private struct SettingsView: View {
     @AppStorage(Preferences.copiesOnly) private var copiesOnly = false
     @State private var canPaste = Keyboard.canPaste
-    @State private var getsScreenshotsInstantly = !Preferences.showsFloatingPreview
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
@@ -50,16 +49,11 @@ private struct SettingsView: View {
                     Button("Turn On…") { Keyboard.requestPastePermission() }
                 }
             }
-            Toggle(isOn: $getsScreenshotsInstantly) {
-                Text("Get screenshots instantly")
-                Text("Turns off the floating preview in the corner")
-            }
             Toggle("Open at login", isOn: $opensAtLogin)
         }
         .formStyle(.grouped)
         .frame(width: 400)
         .fixedSize()
-        .onChange(of: getsScreenshotsInstantly) { _, isOn in Preferences.showsFloatingPreview = !isOn }
         .onChange(of: opensAtLogin) { _, isOn in setOpensAtLogin(isOn) }
         .task {
             // The switch is in System Settings, which doesn't tell us when it is flipped.

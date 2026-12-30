@@ -4,12 +4,11 @@ enum Preferences {
     /// When true, choosing an item puts it on the clipboard and leaves the pasting to you.
     static let copiesOnly = "copiesOnly"
 
-    /// macOS's own "Show Floating Thumbnail" option. While it is on, a capture is only saved once the preview is gone,
-    /// and until then it sits in a folder no other app may read.
-    static var showsFloatingPreview: Bool {
-        get {
-            UserDefaults(suiteName: "com.apple.screencapture")?.object(forKey: "show-thumbnail") as? Bool ?? true
-        }
-        set { UserDefaults(suiteName: "com.apple.screencapture")?.set(newValue, forKey: "show-thumbnail") }
+    /// While macOS shows its floating preview of a capture, the file sits in a folder no other app may read. Without the
+    /// preview it is saved at once. Done a single time, so turning the preview back on under ⇧⌘5 → Options sticks.
+    static func skipFloatingPreviewOnce() {
+        guard !UserDefaults.standard.bool(forKey: "skippedFloatingPreview") else { return }
+        UserDefaults.standard.set(true, forKey: "skippedFloatingPreview")
+        UserDefaults(suiteName: "com.apple.screencapture")?.set(false, forKey: "show-thumbnail")
     }
 }
