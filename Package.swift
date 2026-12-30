@@ -7,19 +7,19 @@ let concurrency: [SwiftSetting] = [
 ]
 
 let package = Package(
-    name: "MacOSClipboard",
+    name: "Lately",
     platforms: [.macOS(.v14)],
     targets: [
         .target(
-            name: "ClipboardCore",
+            name: "LatelyCore",
             swiftSettings: concurrency,
             linkerSettings: [.linkedLibrary("sqlite3")]
         ),
         .executableTarget(
-            name: "MacOSClipboard",
-            dependencies: ["ClipboardCore"],
+            name: "Lately",
+            dependencies: ["LatelyCore"],
             swiftSettings: concurrency + [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "ClipboardCoreTests", dependencies: ["ClipboardCore"]),
+        .testTarget(name: "LatelyCoreTests", dependencies: ["LatelyCore"]),
     ]
 )

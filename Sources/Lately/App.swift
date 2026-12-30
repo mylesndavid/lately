@@ -1,5 +1,5 @@
 import AppKit
-import ClipboardCore
+import LatelyCore
 
 @main
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -26,11 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
 
         do {
-            let history = try HistoryStore(directory: .applicationSupportDirectory.appending(path: "macOS Clipboard"))
+            let history = try HistoryStore(directory: .applicationSupportDirectory.appending(path: "Lately"))
             controller = ClipboardController(history: history, openSettings: settings.show)
         } catch {
             let alert = NSAlert()
-            alert.messageText = "The clipboard history couldn’t be opened"
+            alert.messageText = "Your history couldn’t be opened"
             alert.informativeText = String(describing: error)
             alert.runModal()
             NSApp.terminate(nil)
@@ -53,9 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func addStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "Clipboard")
+        item.button?.image = NSImage(systemSymbolName: "clipboard", accessibilityDescription: "Lately")
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Clipboard", action: #selector(openPanel), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Open Lately", action: #selector(openPanel), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
         menu.addItem(withTitle: "Quit", action: #selector(NSApplication.terminate), keyEquivalent: "q")

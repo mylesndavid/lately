@@ -2,7 +2,7 @@ import AppKit
 import Foundation
 import Testing
 
-@testable import ClipboardCore
+@testable import LatelyCore
 
 struct HistoryTests {
     private let directory = URL.temporaryDirectory.appending(path: "clipboard-tests-\(UUID().uuidString)")

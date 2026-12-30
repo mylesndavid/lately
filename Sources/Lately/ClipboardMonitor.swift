@@ -1,5 +1,5 @@
 import AppKit
-import ClipboardCore
+import LatelyCore
 
 /// macOS has no notification for copies, so this compares a counter a few times a second.
 final class ClipboardMonitor {

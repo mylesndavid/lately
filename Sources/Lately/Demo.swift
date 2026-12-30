@@ -1,29 +1,36 @@
 #if DEBUG
 import AppKit
-import ClipboardCore
+import LatelyCore
 
 /// Shows the panel with sample data, away from the real clipboard and history. Used for screenshots:
-/// `CLIPBOARD_DEMO=clipboard swift run` or `CLIPBOARD_DEMO=wispr WISPR_DATABASE=… swift run`
+/// `LATELY_DEMO=clipboard swift run`, or `screenshots`, or `wispr` with WISPR_DATABASE set to a sample
 enum Demo {
     private static let environment = ProcessInfo.processInfo.environment
     private static var panel: ClipboardPanel?
     private static var backdrop: NSWindow?
 
-    static var isRequested: Bool { environment["CLIPBOARD_DEMO"] != nil }
+    static var isRequested: Bool { environment["LATELY_DEMO"] != nil }
 
     static func run() {
-        NSApp.appearance = NSAppearance(named: environment["CLIPBOARD_APPEARANCE"] == "light" ? .aqua : .darkAqua)
+        NSApp.appearance = NSAppearance(named: environment["LATELY_APPEARANCE"] == "light" ? .aqua : .darkAqua)
         Task {
-            let directory = URL.temporaryDirectory.appending(path: "clipboard-demo-\(UUID().uuidString)")
+            let directory = URL.temporaryDirectory.appending(path: "lately-demo-\(UUID().uuidString)")
             let history = try HistoryStore(directory: directory)
             try await fill(history)
 
             let wispr = environment["WISPR_DATABASE"].map { WisprFlow(url: URL(filePath: $0)) } ?? WisprFlow()
-            let model = PanelModel(history: history, wispr: wispr)
+            let folder = directory.appending(path: "Screenshots")
+            try fillScreenshots(folder)
+            NSApp.applicationIconImage = NSImage(contentsOfFile: "Resources/AppIcon.icns")
+            let model = PanelModel(history: history, wispr: wispr, screenshots: Screenshots(directory: folder))
             model.prepareToOpen()
             model.canPaste = true
-            if environment["CLIPBOARD_DEMO"] == "wispr" { model.tab = .wispr }
-            model.query = environment["CLIPBOARD_QUERY"] ?? ""
+            switch environment["LATELY_DEMO"] {
+            case "screenshots": model.tab = .screenshots
+            case "wispr": model.tab = .wispr
+            default: break
+            }
+            model.query = environment["LATELY_QUERY"] ?? ""
 
             let panel = ClipboardPanel(model: model)
             panel.center()
@@ -71,11 +78,38 @@ enum Demo {
         try await add(Clip(text: "https://developer.apple.com/design/human-interface-guidelines"), "com.apple.Safari", minutesAgo: 0)
     }
 
-    private static func picture() -> Data {
-        NSImage(size: NSSize(width: 640, height: 360), flipped: false) { bounds in
-            NSGradient(colors: [.systemIndigo, .systemPink, .systemOrange])?.draw(in: bounds, angle: 60)
-            NSColor.white.withAlphaComponent(0.85).setFill()
-            NSBezierPath(ovalIn: NSRect(x: 430, y: 190, width: 90, height: 90)).fill()
+    private static func fillScreenshots(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let shots: [(NSSize, [NSColor], Double)] = [
+            (NSSize(width: 640, height: 400), [.systemTeal, .systemBlue], 0.2), (NSSize(width: 300, height: 420), [.systemOrange, .systemYellow], 9),
+            (NSSize(width: 700, height: 180), [.systemGreen, .systemMint], 42), (NSSize(width: 640, height: 400), [.systemPurple, .systemPink], 95),
+            (NSSize(width: 500, height: 500), [.systemRed, .systemOrange], 1500), (NSSize(width: 640, height: 360), [.systemGray, .black], 3000),
+        ]
+        for (index, (size, colors, minutesAgo)) in shots.enumerated() {
+            let url = folder.appending(path: "Screenshot \(index).tiff")
+            try picture(size: size, colors: colors).write(to: url)
+            try FileManager.default.setAttributes([.creationDate: Date.now - minutesAgo * 60], ofItemAtPath: url.path)
+            setxattr(url.path, "com.apple.metadata:kMDItemIsScreenCapture", "1", 1, 0, 0)
+        }
+    }
+
+    /// A made-up app window.
+    private static func picture(
+        size: NSSize = NSSize(width: 640, height: 360), colors: [NSColor] = [.systemIndigo, .systemPink, .systemOrange]
+    ) -> Data {
+        NSImage(size: size, flipped: true) { bounds in
+            NSGradient(colors: colors)?.draw(in: bounds, angle: 60)
+            NSColor.white.withAlphaComponent(0.92).setFill()
+            let window = bounds.insetBy(dx: 40, dy: 32)
+            NSBezierPath(roundedRect: window, xRadius: 14, yRadius: 14).fill()
+            NSColor.black.withAlphaComponent(0.18).setFill()
+            for line in 0..<Int((window.height - 40) / 34) {
+                let width = (window.width - 48) * [0.45, 0.95, 0.8, 0.9, 0.6][line % 5]
+                NSBezierPath(
+                    roundedRect: NSRect(x: window.minX + 24, y: window.minY + 26 + CGFloat(line) * 34, width: width, height: 14),
+                    xRadius: 7, yRadius: 7
+                ).fill()
+            }
             return true
         }.tiffRepresentation ?? Data()
     }

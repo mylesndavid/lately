@@ -21,6 +21,8 @@ final class ClipboardPanel: NSPanel {
         hidesOnDeactivate = false
         isReleasedWhenClosed = false
         animationBehavior = .none
+        // The app never becomes active, and tooltips are off for inactive apps.
+        allowsToolTipsWhenApplicationIsInactive = true
         contentView = Self.background(containing: NSHostingView(rootView: PanelView(model: model)))
     }
 
@@ -71,17 +73,24 @@ final class ClipboardPanel: NSPanel {
 
         let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
         switch (Int(event.keyCode), modifiers) {
-        case (kVK_DownArrow, []): model.moveSelection(by: 1)
-        case (kVK_UpArrow, []): model.moveSelection(by: -1)
-        case (kVK_Return, []), (kVK_ANSI_KeypadEnter, []): model.chooseSelected()
-        case (kVK_Return, .shift): model.chooseSelected(asPlainText: true)
-        case (kVK_Tab, []) where model.hasWispr: model.tab = model.tab == .clipboard ? .wispr : .clipboard
+        case (kVK_DownArrow, []): model.moveSelection(by: model.columns)
+        case (kVK_UpArrow, []): model.moveSelection(by: -model.columns)
+        case (kVK_RightArrow, []) where model.columns > 1 && model.query.isEmpty: model.moveSelection(by: 1)
+        case (kVK_LeftArrow, []) where model.columns > 1 && model.query.isEmpty: model.moveSelection(by: -1)
+        case (kVK_Return, []), (kVK_ANSI_KeypadEnter, []): model.performOnSelected(model.primaryAction)
+        case (kVK_Return, .command): model.performOnSelected(model.secondaryAction)
+        case (kVK_Return, .shift):
+            model.performOnSelected(Action(pastes: model.primaryAction.pastes, asPlainText: true))
+        case (kVK_Tab, []): model.moveTab(by: 1)
+        case (kVK_Tab, .shift): model.moveTab(by: -1)
         case (kVK_Escape, _): model.query.isEmpty ? close() : (model.query = "")
         case (kVK_Delete, .command) where model.query.isEmpty: model.deleteSelected()
         default:
             guard modifiers == .command, let key = event.charactersIgnoringModifiers else { return false }
             if let number = Int(key), number > 0 {
                 model.choose(number: number)
+            } else if key == "c", (firstResponder as? NSTextView)?.selectedRange().length ?? 0 == 0 {
+                model.performOnSelected(Action(pastes: false))
             } else if key == "p" {
                 model.togglePinOnSelected()
             } else if key == "," {

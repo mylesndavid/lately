@@ -21,7 +21,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private func makeWindow() -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView()))
-        window.title = "macOS Clipboard"
+        window.title = "Lately"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.delegate = self
@@ -31,12 +31,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 }
 
 private struct SettingsView: View {
+    @AppStorage(Preferences.copiesOnly) private var copiesOnly = false
     @State private var canPaste = Keyboard.canPaste
     @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
 
     var body: some View {
         Form {
-            LabeledContent("Open clipboard") { ShortcutRecorder() }
+            LabeledContent("Open Lately") { ShortcutRecorder() }
+            Picker("Choosing an item", selection: $copiesOnly) {
+                Text("Pastes it").tag(false)
+                Text("Copies it").tag(true)
+            }
             LabeledContent("Paste into other apps") {
                 if canPaste {
                     Text("On")
