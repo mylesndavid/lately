@@ -4,7 +4,9 @@ ARCHS := --arch arm64 --arch x86_64
 # Signing with a certificate lets macOS remember the permissions you gave from one build to the next.
 SIGN_IDENTITY ?= $(or $(shell security find-identity -v -p codesigning | awk '/Developer ID Application|Apple Development/ {print $$2; exit}'),-)
 
-.PHONY: app install test icon
+VERSION = $(shell plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+
+.PHONY: app install test icon release
 
 app:
 	swift build -c release $(ARCHS)
@@ -27,6 +29,10 @@ endif
 
 test:
 	swift test
+
+release: app
+	ditto -c -k --keepParent $(APP) build/Lately.zip
+	gh release create v$(VERSION) build/Lately.zip --title "Lately $(VERSION)" --generate-notes
 
 icon:
 	swift Scripts/make-icon.swift Resources/AppIcon.icns

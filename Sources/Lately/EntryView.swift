@@ -175,7 +175,7 @@ private struct Thumbnail: View {
     var body: some View {
         ZStack(alignment: alignment) {
             Color.clear
-            if let image {
+            if let image = image ?? model.cachedThumbnail(for: entry) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()

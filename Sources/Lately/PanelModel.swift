@@ -30,6 +30,14 @@ enum Entry: Identifiable, Equatable {
         }
     }
 
+    var hasThumbnail: Bool {
+        switch self {
+        case .copied(let item): item.kind == .image
+        case .captured: true
+        case .dictated: false
+        }
+    }
+
     var isPinned: Bool {
         if case .copied(let item) = self { item.isPinned } else { false }
     }
@@ -56,6 +64,8 @@ final class PanelModel {
 
     var tab = Tab.clipboard { didSet { if tab != oldValue { reload(keepingSelection: false) } } }
     var query = "" { didSet { if query != oldValue { reload(keepingSelection: false) } } }
+    /// The tab that `entries` belong to. Follows `tab` once its entries are ready, so the two change together.
+    private(set) var shownTab = Tab.clipboard
     private(set) var entries: [Entry] = []
     private(set) var selection: Entry.ID?
     /// Set when the keyboard moves the selection, so the list scrolls then and not on hover or click.
@@ -130,6 +140,10 @@ final class PanelModel {
             }
             guard !Task.isCancelled else { return }
 
+            if let result { await prepareThumbnails(for: result.prefix(6)) }
+            guard !Task.isCancelled else { return }
+
+            shownTab = tab
             failed = result == nil
             entries = result ?? []
             hasLoaded = true
@@ -151,22 +165,36 @@ final class PanelModel {
         }
     }
 
+    /// The ones visible at first are there when the list appears. A slow one doesn't hold it up.
+    private func prepareThumbnails(for entries: ArraySlice<Entry>) async {
+        let missing = entries.filter { $0.hasThumbnail && cachedThumbnail(for: $0) == nil }
+        for entry in missing { Task { await thumbnail(for: entry) } }
+        let deadline = ContinuousClock.now + .milliseconds(150)
+        while missing.contains(where: { cachedThumbnail(for: $0) == nil }), .now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func cachedThumbnail(for entry: Entry) -> NSImage? {
+        thumbnails.object(forKey: String(describing: entry.id) as NSString)
+    }
+
+    @discardableResult
     func thumbnail(for entry: Entry) async -> NSImage? {
-        let key = String(describing: entry.id) as NSString
-        if let cached = thumbnails.object(forKey: key) { return cached }
+        if let cached = cachedThumbnail(for: entry) { return cached }
         let image: NSImage? = switch entry {
         case .copied(let item): (try? await history.thumbnail(id: item.id)).flatMap { $0 }.flatMap(NSImage.init(data:))
         case .captured(let screenshot): await screenshots.thumbnail(of: screenshot).map { NSImage(cgImage: $0, size: .zero) }
         case .dictated: nil
         }
-        if let image { thumbnails.setObject(image, forKey: key) }
+        if let image { thumbnails.setObject(image, forKey: String(describing: entry.id) as NSString) }
         return image
     }
 
     // MARK: Moving around
 
     /// Screenshots are laid out in a grid, everything else in a list.
-    var columns: Int { tab == .screenshots ? 2 : 1 }
+    var columns: Int { shownTab == .screenshots ? 2 : 1 }
 
     func moveSelection(by offset: Int) {
         guard let current = entries.firstIndex(where: { $0.id == selection }) else { return }
@@ -199,11 +227,13 @@ final class PanelModel {
     }
 
     func choose(number: Int) {
-        guard entries.indices.contains(number - 1) else { return }
+        guard shownTab == tab, entries.indices.contains(number - 1) else { return }
         perform(primaryAction, entries[number - 1])
     }
 
-    private var selected: Entry? { entries.first { $0.id == selection } }
+    private var selected: Entry? {
+        shownTab == tab ? entries.first { $0.id == selection } : nil
+    }
 
     // MARK: Editing
 

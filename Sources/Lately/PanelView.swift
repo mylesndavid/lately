@@ -59,6 +59,8 @@ struct PanelView: View {
                 .padding(.top, Self.fade)
                 .padding(.bottom, 10)
             }
+            // Each tab starts at its top.
+            .id(model.shownTab)
             // Rows dissolve into the header instead of being cut off by it.
             .mask {
                 VStack(spacing: 0) {
@@ -79,7 +81,7 @@ struct PanelView: View {
     private var emptyState: some View {
         VStack(spacing: 12) {
             Text(emptyMessage).foregroundStyle(.secondary)
-            if model.failed, model.tab == .screenshots {
+            if model.failed, model.shownTab == .screenshots {
                 Button("Allow in System Settings…") {
                     model.close()
                     NSWorkspace.shared.open(
@@ -90,7 +92,7 @@ struct PanelView: View {
     }
 
     private var emptyMessage: String {
-        switch (model.tab, model.failed) {
+        switch (model.shownTab, model.failed) {
         case (.clipboard, true): "Couldn’t read the history"
         case (.screenshots, true): "Lately can’t see your screenshots folder"
         case (.wispr, true): "Couldn’t read Wispr Flow’s history"

@@ -112,7 +112,15 @@ final class ClipboardPanel: NSPanel {
             // Clear glass turns grey over dark windows in light mode. This keeps small text readable over anything.
             glass.tintColor = .windowBackgroundColor.withAlphaComponent(0.7)
             glass.contentView = content
-            return glass
+            // With focus, macOS draws the window's outline around the glass view's square frame.
+            let clip = NSView()
+            clip.wantsLayer = true
+            clip.layer?.cornerRadius = radius
+            clip.layer?.masksToBounds = true
+            glass.frame = clip.bounds
+            glass.autoresizingMask = [.width, .height]
+            clip.addSubview(glass)
+            return clip
         }
         let blur = NSVisualEffectView()
         blur.material = .popover

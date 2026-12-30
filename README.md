@@ -12,22 +12,22 @@ It opens at your text cursor and never takes focus from the app you're in. Nativ
 
 ## Install
 
-Needs macOS 14 or later and Xcode 26 to build.
+Paste this into Terminal. Run it again to update.
 
 ```sh
-git clone https://github.com/mylesndavid/lately.git
-cd lately
-make install
+curl -fsSL https://raw.githubusercontent.com/mylesndavid/lately/main/install.sh | bash
 ```
+
+Needs macOS 14 or later. You can also download the app from [Releases](https://github.com/mylesndavid/lately/releases/latest). Lately isn't signed with an Apple certificate yet, so macOS will block that copy the first time: open System Settings → Privacy & Security and choose Open Anyway.
 
 macOS asks for two permissions:
 
 - **Accessibility**, to press ⌘V for you. Without it, choosing an item copies it and you paste yourself. You can also choose that in Settings.
 - **Desktop folder**, or wherever your screenshots are saved, the first time you open that tab.
 
-If you are signed in to Xcode with an Apple ID and have a development certificate, the build uses it and macOS remembers these permissions between builds. Otherwise it asks again after each one.
+Until the app is signed, both have to be allowed again after an update.
 
-New screenshots appear once the floating preview in the corner is gone. To get them at once, press ⇧⌘5 and turn off Options → Show Floating Thumbnail.
+New screenshots appear once the floating preview in the corner is gone. To get them right away, turn on **Get screenshots instantly** in Settings, which switches that preview off.
 
 ## Keys
 
@@ -55,6 +55,8 @@ Copies that password managers [mark as private](https://nspasteboard.org) are ne
 Screenshots and Wispr Flow's local database are only read when you open their tabs, and never changed.
 
 ## Development
+
+With Xcode 26, `make install` builds the app and installs it. If you have an Apple development certificate it is used for signing, and macOS then remembers the permissions between builds.
 
 `make test` runs the tests. `LATELY_DEMO=clipboard swift run` shows the panel with sample data, away from your real clipboard.
 
