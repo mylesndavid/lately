@@ -1,0 +1,20 @@
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test app
+      - run: ditto -c -k --keepParent "build/macOS Clipboard.app" build/macOS-Clipboard.zip
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release create "$GITHUB_REF_NAME" build/macOS-Clipboard.zip --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
