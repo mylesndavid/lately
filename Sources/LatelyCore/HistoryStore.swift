@@ -55,6 +55,14 @@ public actor HistoryStore {
             )
             """)
         try database.run("CREATE INDEX IF NOT EXISTS representations_by_item ON representations (item_id)")
+        try database.run("""
+            CREATE TABLE IF NOT EXISTS screenshots (
+                id INTEGER PRIMARY KEY,
+                name TEXT NOT NULL,
+                thumbnail BLOB,
+                image BLOB NOT NULL
+            )
+            """)
     }
 
     // MARK: Reading
@@ -114,7 +122,7 @@ public actor HistoryStore {
                     "INSERT INTO items (digest, kind, text, thumbnail, source, date) VALUES (?, ?, ?, ?, ?, ?)",
                     [
                         digest, .int(clip.kind.rawValue), .text(orNull: clip.plainText),
-                        .blob(orNull: clip.imageData.flatMap(thumbnail(of:))),
+                        .blob(orNull: clip.imageData.flatMap(makeThumbnail(of:))),
                         .text(orNull: source), .real(date.timeIntervalSince1970),
                     ])
                 id = database.lastInsertedID
@@ -150,6 +158,40 @@ public actor HistoryStore {
     public func clear() throws {
         try database.run("DELETE FROM items WHERE pinned = 0")
     }
+
+    // MARK: Screenshots
+
+    func screenshots() throws -> [Screenshot] {
+        try database.query("SELECT id, name FROM screenshots") {
+            Screenshot(id: $0.int(0), name: $0.string(1) ?? "", file: nil)
+        }
+    }
+
+    func screenshotThumbnail(id: Int64) throws -> Data? {
+        try database.query("SELECT thumbnail FROM screenshots WHERE id = ?", [.int(id)]) { $0.data(0) }.first ?? nil
+    }
+
+    func screenshotImage(id: Int64) throws -> Data? {
+        try database.query("SELECT image FROM screenshots WHERE id = ?", [.int(id)]) { $0.data(0) }.first ?? nil
+    }
+
+    /// Stored as HEIC, about a seventh of the size of the PNG that macOS saves and hard to tell apart from it.
+    func keep(_ screenshot: Screenshot, image: Data) throws {
+        guard let source = CGImageSourceCreateWithData(image as CFData, nil),
+            let full = CGImageSourceCreateImageAtIndex(source, 0, nil), let copy = encode(full, as: .heic, quality: 0.8)
+        else { return }
+        try database.run(
+            "INSERT OR REPLACE INTO screenshots (id, name, thumbnail, image) VALUES (?, ?, ?, ?)",
+            [.int(screenshot.id), .text(screenshot.name), .blob(orNull: makeThumbnail(of: image)), .blob(copy)])
+        try database.run("""
+            DELETE FROM screenshots WHERE id NOT IN
+                (SELECT id FROM screenshots ORDER BY id DESC LIMIT \(Screenshots.capacity))
+            """)
+    }
+
+    func deleteScreenshot(id: Int64) throws {
+        try database.run("DELETE FROM screenshots WHERE id = ?", [.int(id)])
+    }
 }
 
 // MARK: - Preparing a copy for storage
@@ -174,7 +216,7 @@ extension Clip {
     }
 }
 
-private func thumbnail(of image: Data) -> Data? {
+private func makeThumbnail(of image: Data) -> Data? {
     let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true,
         kCGImageSourceCreateThumbnailWithTransform: true,
@@ -186,9 +228,10 @@ private func thumbnail(of image: Data) -> Data? {
     return encode(thumbnail, as: .heic) ?? encode(thumbnail, as: .png)
 }
 
-private func encode(_ image: CGImage, as type: UTType) -> Data? {
+func encode(_ image: CGImage, as type: UTType, quality: Double? = nil) -> Data? {
     let data = NSMutableData()
     guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return nil }
-    CGImageDestinationAddImage(destination, image, nil)
+    let options = quality.map { [kCGImageDestinationLossyCompressionQuality: $0] as CFDictionary }
+    CGImageDestinationAddImage(destination, image, options)
     return CGImageDestinationFinalize(destination) ? data as Data : nil
 }

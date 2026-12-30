@@ -86,7 +86,7 @@ final class ClipboardController {
     private func clip(for entry: Entry) async throws -> Clip? {
         switch entry {
         case .copied(let item): try await history.clip(id: item.id)
-        case .captured(let screenshot): try await Clip.image(at: screenshot.url)
+        case .captured(let screenshot): try await model.screenshots.clip(of: screenshot)
         case .dictated(let transcript): Clip(text: transcript.text)
         }
     }

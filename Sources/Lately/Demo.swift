@@ -22,13 +22,14 @@ enum Demo {
             let folder = directory.appending(path: "Screenshots")
             try fillScreenshots(folder)
             NSApp.applicationIconImage = NSImage(contentsOfFile: "Resources/AppIcon.icns")
-            let model = PanelModel(history: history, wispr: wispr, screenshots: Screenshots(directory: folder))
+            let model = PanelModel(history: history, wispr: wispr, screenshotDirectory: folder)
             model.prepareToOpen()
             model.canPaste = true
             switch environment["LATELY_DEMO"] {
             case "screenshots": model.tab = .screenshots
             case "wispr": model.tab = .wispr
-            default: break
+            case "all": model.tab = .all
+            default: model.tab = .clipboard
             }
             model.query = environment["LATELY_QUERY"] ?? ""
 

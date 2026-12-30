@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Takes the keyboard without activating the app, so the text field underneath stays ready for the paste.
 final class ClipboardPanel: NSPanel {
-    static let size = NSSize(width: 380, height: 480)
+    static let size = NSSize(width: 400, height: 500)
 
     private let model: PanelModel
 

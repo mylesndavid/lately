@@ -25,7 +25,7 @@ struct PanelView: View {
                     .textFieldStyle(.plain)
                     .focused($isSearching)
                 Menu {
-                    Button("Clear All but Pinned", role: .destructive) { model.clear() }
+                    Button("Clear Clipboard, Keep Pinned", role: .destructive) { model.clear() }
                     Divider()
                     Button("Settings…") { model.openSettings() }
                 } label: {
@@ -52,7 +52,13 @@ struct PanelView: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(spacing: 4), count: model.columns), spacing: 4) {
                     ForEach(Array(model.entries.enumerated()), id: \.element.id) { index, entry in
-                        EntryView(entry: entry, model: model, number: model.showsNumbers && index < 9 ? index + 1 : nil)
+                        VStack(spacing: 0) {
+                            EntryView(
+                                entry: entry, model: model, number: model.showsNumbers && index < 9 ? index + 1 : nil)
+                            if index + 1 == model.latestCount, index + 1 < model.entries.count {
+                                Divider().padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 6)
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 10)
@@ -93,10 +99,11 @@ struct PanelView: View {
 
     private var emptyMessage: String {
         switch (model.shownTab, model.failed) {
-        case (.clipboard, true): "Couldn’t read the history"
+        case (.all, true), (.clipboard, true): "Couldn’t read the history"
         case (.screenshots, true): "Lately can’t see your screenshots folder"
         case (.wispr, true): "Couldn’t read Wispr Flow’s history"
         case (_, false) where !model.query.isEmpty: "No matches"
+        case (.all, false): "Nothing here yet"
         case (.clipboard, false): "Nothing copied yet"
         case (.screenshots, false): "No screenshots yet"
         case (.wispr, false): "No dictations yet"
@@ -127,11 +134,12 @@ private struct TabBar: View {
             ForEach(model.tabs, id: \.self) { tab in
                 Button { model.tab = tab } label: {
                     HStack(spacing: 6) {
-                        icon(of: tab).frame(width: 18, height: 18)
-                        Text(title(of: tab))
+                        if tab != .all { icon(of: tab).frame(width: 18, height: 18) }
+                        Text(title(of: tab)).fixedSize()
                     }
                 }
                 .buttonStyle(TabStyle(isSelected: model.tab == tab))
+                .frame(width: tab == .all ? 44 : nil)
                 .accessibilityAddTraits(model.tab == tab ? .isSelected : [])
             }
         }
@@ -141,6 +149,7 @@ private struct TabBar: View {
 
     private func title(of tab: PanelModel.Tab) -> String {
         switch tab {
+        case .all: "All"
         case .clipboard: "Clipboard"
         case .screenshots: "Screenshots"
         case .wispr: "Wispr Flow"
@@ -149,6 +158,7 @@ private struct TabBar: View {
 
     @ViewBuilder private func icon(of tab: PanelModel.Tab) -> some View {
         switch tab {
+        case .all: EmptyView()
         case .clipboard: Image(nsImage: NSApp.applicationIconImage).resizable()
         case .screenshots: AppIcon(bundleIdentifier: Screenshots.bundleIdentifier)
         case .wispr: AppIcon(bundleIdentifier: WisprFlow.bundleIdentifier)

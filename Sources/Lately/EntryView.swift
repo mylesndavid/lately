@@ -40,18 +40,23 @@ struct EntryView: View {
 
     @ViewBuilder private var layout: some View {
         switch entry {
+        case .captured where model.columns == 1:
+            row { AppIcon(bundleIdentifier: Screenshots.bundleIdentifier) } content: {
+                Thumbnail(entry: entry, model: model, alignment: .leading).accessibilityLabel("Screenshot")
+            }
         case .captured(let screenshot):
             VStack(spacing: 6) {
                 Thumbnail(entry: entry, model: model, alignment: .center)
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel(screenshot.url.lastPathComponent)
+                    .accessibilityLabel(screenshot.name)
                 age
             }
             .padding(8)
         case .copied(let item):
             row { icon(for: item) } content: { content(of: item) }
         case .dictated(let transcript):
-            row { AppIcon(bundleIdentifier: transcript.app) } content: { text(transcript.text) }
+            // Among other kinds, what it is matters more than where it went.
+            row { AppIcon(bundleIdentifier: model.shownTab == .all ? WisprFlow.bundleIdentifier : transcript.app) } content: { text(transcript.text) }
         }
     }
 
@@ -139,7 +144,9 @@ struct EntryView: View {
                     button(item.isPinned ? "Unpin" : "Pin", symbol: item.isPinned ? "pin.slash" : "pin", keys: "⌘P") {
                         model.togglePin(item)
                     }
-                    button("Delete", symbol: "trash", keys: "⌘⌫", color: .red) { model.delete(item) }
+                }
+                if entry.isDeletable {
+                    button("Delete", symbol: "trash", keys: "⌘⌫", color: .red) { model.delete(entry) }
                 }
             }
             .modifier(Floating())
@@ -183,7 +190,16 @@ private struct Thumbnail: View {
             }
         }
         .frame(height: 104)
-        .task(id: entry.id) { image = await model.thumbnail(for: entry) }
+        .task(id: entry.id) {
+            image = await model.thumbnail(for: entry)
+            // One that is on its way to iCloud has none for a few seconds.
+            var attempts = 0
+            while image == nil, attempts < 10, !Task.isCancelled {
+                attempts += 1
+                try? await Task.sleep(for: .seconds(1))
+                image = await model.thumbnail(for: entry)
+            }
+        }
     }
 }
 

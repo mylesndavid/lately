@@ -96,3 +96,30 @@ struct PasteboardTests {
         #expect(pasteboard.data(forType: .rtf) == nil)
     }
 }
+
+struct ScreenshotTests {
+    @Test func `a screenshot can still be pasted after its file is gone`() async throws {
+        let folder = URL.temporaryDirectory.appending(path: "lately-tests-\(UUID().uuidString)")
+        let history = try HistoryStore(directory: folder.appending(path: "store"))
+        let screenshots = Screenshots(directory: folder, history: history)
+
+        let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
+        let capture = folder.appending(path: "capture.png")
+        try png.write(to: capture)
+        setxattr(capture.path, "com.apple.metadata:kMDItemIsScreenCapture", "1", 1, 0, 0)
+        try png.write(to: folder.appending(path: "holiday photo.png"))
+
+        try await screenshots.keepNew()
+        try FileManager.default.removeItem(at: capture)
+
+        let kept = try await screenshots.recent()
+        #expect(kept.map(\.name) == ["capture.png"])
+        let screenshot = try #require(kept.first)
+        #expect(screenshot.file == nil)
+        #expect(await screenshots.thumbnail(of: screenshot) != nil)
+        #expect(try await screenshots.clip(of: screenshot).kind == .image)
+
+        try await screenshots.delete(screenshot)
+        #expect(try await screenshots.recent().isEmpty)
+    }
+}
