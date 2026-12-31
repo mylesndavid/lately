@@ -4,9 +4,14 @@ ARCHS := --arch arm64 --arch x86_64
 # Signing with a certificate lets macOS remember the permissions you gave from one build to the next.
 SIGN_IDENTITY ?= $(or $(shell security find-identity -v -p codesigning | awk '/Developer ID Application|Apple Development/ {print $$2; exit}'),-)
 
+# Apple only notarizes signatures with a timestamp, which a build without a certificate can't have.
+TIMESTAMP = $(if $(filter -,$(SIGN_IDENTITY)),,--timestamp)
+# Saved once with: xcrun notarytool store-credentials lately
+NOTARY_PROFILE ?= lately
+
 VERSION = $(shell plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 
-.PHONY: app install test icon release
+.PHONY: app install test icon dmg notarize release
 
 app:
 	swift build -c release $(ARCHS)
@@ -15,7 +20,7 @@ app:
 	cp "$$(swift build -c release $(ARCHS) --show-bin-path)/Lately" $(APP)/Contents/MacOS/
 	cp Resources/Info.plist $(APP)/Contents/
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/
-	codesign --force --options runtime --sign "$(SIGN_IDENTITY)" $(APP)
+	codesign --force --options runtime $(TIMESTAMP) --sign "$(SIGN_IDENTITY)" $(APP)
 
 install: app
 	-pkill -x Lately && sleep 1
@@ -30,9 +35,24 @@ endif
 test:
 	swift test
 
-release: app
+dmg: app
+	swift Scripts/make-dmg-background.swift build/dmg.tiff
+	rm -f build/Lately.dmg
+	uvx dmgbuild@2.0.0 -s Scripts/dmg.py Lately build/Lately.dmg
+	codesign --force $(TIMESTAMP) --sign "$(SIGN_IDENTITY)" build/Lately.dmg
+
+# Apple checks the disk image and the app in it, and then macOS opens both without a warning.
+notarize: dmg
+	xcrun notarytool submit build/Lately.dmg --keychain-profile "$(NOTARY_PROFILE)" --wait
+	xcrun stapler staple build/Lately.dmg
+	xcrun stapler staple $(APP)
+	spctl --assess --type open --context context:primary-signature --verbose build/Lately.dmg
+	spctl --assess --type execute --verbose $(APP)
+
+# install.sh uses the zip.
+release: notarize
 	ditto -c -k --keepParent $(APP) build/Lately.zip
-	gh release create v$(VERSION) build/Lately.zip --title "Lately $(VERSION)" --generate-notes
+	gh release create v$(VERSION) build/Lately.dmg build/Lately.zip --title "Lately $(VERSION)" --generate-notes
 
 icon:
 	swift Scripts/make-icon.swift Resources/AppIcon.icns

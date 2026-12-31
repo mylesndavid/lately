@@ -13,20 +13,18 @@ It opens at your text cursor, on the tab you left, and never takes focus from th
 
 ## Install
 
-Paste this into Terminal. Run it again to update.
+**[Download Lately](https://github.com/mylesndavid/lately/releases/latest/download/Lately.dmg)**, open it and drag Lately to Applications. Needs macOS 14 or later.
+
+Or paste this into Terminal. Run it again to update.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mylesndavid/lately/main/install.sh | bash
 ```
 
-Needs macOS 14 or later. You can also download the app from [Releases](https://github.com/mylesndavid/lately/releases/latest). Lately isn't signed with an Apple certificate yet, so macOS will block that copy the first time: open System Settings → Privacy & Security and choose Open Anyway.
-
 macOS asks for two permissions:
 
 - **Accessibility**, to press ⌘V for you. Without it, choosing an item copies it and you paste yourself. You can also choose that in Settings.
 - **Desktop folder**, or wherever your screenshots are saved, the first time you open Lately.
-
-Until the app is signed, both have to be allowed again after an update.
 
 The first time it runs, Lately turns off the floating preview macOS shows in the corner after a screenshot. macOS only saves the file once that preview is gone, so without it your screenshots are in Lately right away. To bring the preview back, press ⇧⌘5 and choose Options → Show Floating Thumbnail.
 
@@ -57,7 +55,7 @@ Your screenshot files are only touched when you delete one in Lately. Wispr Flow
 
 ## Development
 
-With Xcode 26, `make install` builds the app and installs it. If you have an Apple development certificate it is used for signing, and macOS then remembers the permissions between builds.
+With Xcode 26, `make install` builds the app and installs it. If you have an Apple development certificate it is used for signing, and macOS then remembers the permissions between builds. `make dmg` builds the disk image, which needs [uv](https://docs.astral.sh/uv/).
 
 `make test` runs the tests. `LATELY_DEMO=clipboard swift run` shows the panel with sample data, away from your real clipboard.
 
