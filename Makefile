@@ -11,7 +11,7 @@ NOTARY_PROFILE ?= lately
 
 VERSION = $(shell plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 
-.PHONY: app install test icon dmg notarize release
+.PHONY: app install test icon dmg image notarize release
 
 app:
 	swift build -c release $(ARCHS)
@@ -35,19 +35,26 @@ endif
 test:
 	swift test
 
-dmg: app
+dmg: app image
+
+# Puts the app that is already in build/ on a disk image.
+image:
 	swift Scripts/make-dmg-background.swift build/dmg.tiff
 	rm -f build/Lately.dmg
 	uvx dmgbuild@2.0.0 -s Scripts/dmg.py Lately build/Lately.dmg
 	codesign --force $(TIMESTAMP) --sign "$(SIGN_IDENTITY)" build/Lately.dmg
 
-# Apple checks the disk image and the app in it, and then macOS opens both without a warning.
-notarize: dmg
+# Apple checks the app and then the disk image, and macOS opens both without a warning. The app gets its ticket
+# before it goes on the disk image, so that it also opens the first time without internet.
+notarize: app
+	ditto -c -k --keepParent $(APP) build/Lately.zip
+	xcrun notarytool submit build/Lately.zip --keychain-profile "$(NOTARY_PROFILE)" --wait
+	xcrun stapler staple $(APP)
+	$(MAKE) image
 	xcrun notarytool submit build/Lately.dmg --keychain-profile "$(NOTARY_PROFILE)" --wait
 	xcrun stapler staple build/Lately.dmg
-	xcrun stapler staple $(APP)
+	syspolicy_check distribution $(APP)
 	spctl --assess --type open --context context:primary-signature --verbose build/Lately.dmg
-	spctl --assess --type execute --verbose $(APP)
 
 # install.sh uses the zip.
 release: notarize
